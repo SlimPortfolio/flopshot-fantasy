@@ -15,8 +15,13 @@ const PRESETS = {
 } as const;
 type PresetKey = keyof typeof PRESETS;
 
-const inputClass = "rounded-md border px-3 py-2";
-const sectionClass = "flex flex-col gap-4 rounded-lg border p-5";
+// text-base (16px) stops iOS Safari from zooming the page when a field is focused.
+const inputClass = "min-w-0 rounded-md border px-3 py-2.5 text-base";
+const sectionClass = "flex flex-col gap-3 rounded-lg border p-3 sm:gap-4 sm:p-5";
+// A whole-row tap target for radio choices instead of a tiny dot with a text label.
+const optionClass =
+  "flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-3 py-2.5 has-[:checked]:border-black has-[:checked]:bg-zinc-50";
+const radioClass = "size-5 shrink-0 accent-black";
 
 export function NewGameForm({
   events,
@@ -85,7 +90,7 @@ export function NewGameForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-6">
+    <form onSubmit={onSubmit} className="flex w-full min-w-0 max-w-2xl flex-col gap-3 sm:gap-6">
       <section className={sectionClass}>
         <h2 className="text-lg font-semibold">Tournament</h2>
         <label className="flex flex-col gap-1">
@@ -134,13 +139,21 @@ export function NewGameForm({
           <span className="font-medium">Draft time (your local time)</span>
           <input name="draftAt" type="datetime-local" required className={inputClass} />
         </label>
-        <fieldset className="flex flex-col gap-1">
-          <legend className="font-medium">Draft order</legend>
-          <label>
-            <input type="radio" name="draftOrder" value="snake" defaultChecked /> Snake
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 font-medium">Draft order</legend>
+          <label className={optionClass}>
+            <input type="radio" name="draftOrder" value="snake" defaultChecked className={radioClass} />
+            <span>
+              Snake
+              <span className="block text-sm text-zinc-500">Order reverses every round</span>
+            </span>
           </label>
-          <label>
-            <input type="radio" name="draftOrder" value="straight" /> Straight
+          <label className={optionClass}>
+            <input type="radio" name="draftOrder" value="straight" className={radioClass} />
+            <span>
+              Straight
+              <span className="block text-sm text-zinc-500">Same order every round</span>
+            </span>
           </label>
         </fieldset>
         <label className="flex flex-col gap-1">
@@ -158,38 +171,42 @@ export function NewGameForm({
 
       <section className={sectionClass}>
         <h2 className="text-lg font-semibold">Scoring</h2>
-        <fieldset className="flex flex-col gap-1">
-          <legend className="font-medium">Score for days a golfer doesn&apos;t play</legend>
-          <label>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 font-medium">Score for days a golfer doesn&apos;t play</legend>
+          <label className={optionClass}>
             <input
               type="radio"
               name="scoringMode"
               value="worst-day"
               checked={scoringMode === "worst-day"}
               onChange={() => setScoringMode("worst-day")}
-            />{" "}
+              className={radioClass}
+            />
             Match the worst score posted that day
           </label>
-          <label>
+          <label className={optionClass}>
             <input
               type="radio"
               name="scoringMode"
               value="fixed-penalty"
               checked={scoringMode === "fixed-penalty"}
               onChange={() => setScoringMode("fixed-penalty")}
-            />{" "}
+              className={radioClass}
+            />
             Fixed penalty per missed day
           </label>
           {scoringMode === "fixed-penalty" && (
             <input
               name="penaltyStrokes"
               type="number"
+              inputMode="numeric"
               min={0}
               max={200}
               step={1}
               required
-              placeholder="Strokes"
-              className={`mt-1 ${inputClass}`}
+              placeholder="Penalty strokes"
+              aria-label="Penalty strokes per missed day"
+              className={inputClass}
             />
           )}
         </fieldset>
@@ -207,8 +224,9 @@ export function NewGameForm({
               min={0}
               max={10000}
               step="0.01"
+              inputMode="decimal"
               defaultValue="0"
-              className={`w-40 ${inputClass}`}
+              className={`w-full max-w-40 ${inputClass}`}
             />
           </div>
           <span className="text-sm text-zinc-500">
@@ -236,9 +254,10 @@ export function NewGameForm({
           <div className="flex flex-col gap-2">
             {customPercents.map((value, i) => (
               <div key={i} className="flex items-center gap-2">
-                <span className="w-12 text-sm text-zinc-600">{ordinal(i + 1)}</span>
+                <span className="w-10 shrink-0 text-sm text-zinc-600">{ordinal(i + 1)}</span>
                 <input
                   type="number"
+                  inputMode="decimal"
                   min={0}
                   max={100}
                   step="0.01"
@@ -248,7 +267,7 @@ export function NewGameForm({
                       prev.map((p, idx) => (idx === i ? e.target.value : p)),
                     )
                   }
-                  className={`w-28 ${inputClass}`}
+                  className={`w-24 sm:w-28 ${inputClass}`}
                   aria-label={`${ordinal(i + 1)} place percent`}
                 />
                 <span className="text-zinc-500">%</span>
@@ -258,7 +277,8 @@ export function NewGameForm({
                     onClick={() =>
                       setCustomPercents((prev) => prev.filter((_, idx) => idx !== i))
                     }
-                    className="text-sm text-zinc-500 underline"
+                    aria-label={`Remove ${ordinal(i + 1)} place`}
+                    className="ml-auto min-h-11 rounded-md border px-3 text-sm text-zinc-600 hover:bg-zinc-50"
                   >
                     Remove
                   </button>
@@ -269,7 +289,7 @@ export function NewGameForm({
               <button
                 type="button"
                 onClick={() => setCustomPercents((prev) => [...prev, ""])}
-                className="w-fit text-sm font-medium underline"
+                className="min-h-11 w-fit rounded-md border px-3 text-sm font-medium hover:bg-zinc-50"
               >
                 + Add a place
               </button>
@@ -285,14 +305,21 @@ export function NewGameForm({
         </p>
       </section>
 
-      {error && <p className="text-red-600">{error}</p>}
-      <button
-        type="submit"
-        disabled={pending}
-        className="rounded-md bg-black px-4 py-3 font-medium text-white disabled:opacity-50"
-      >
-        {pending ? "Creating..." : "Create game"}
-      </button>
+      {/* Pinned to the bottom of the screen so the button never scrolls out of reach. */}
+      <div className="sticky bottom-0 z-10 -mx-2 flex flex-col gap-2 border-t bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:static sm:mx-0 sm:border-0 sm:p-0">
+        {error && (
+          <p role="alert" className="text-red-600">
+            {error}
+          </p>
+        )}
+        <button
+          type="submit"
+          disabled={pending}
+          className="rounded-md bg-black px-4 py-3.5 text-base font-medium text-white disabled:opacity-50"
+        >
+          {pending ? "Creating..." : "Create game"}
+        </button>
+      </div>
     </form>
   );
 }

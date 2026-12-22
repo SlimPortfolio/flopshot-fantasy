@@ -5,6 +5,8 @@ import { getCollections } from "@/lib/db/collections";
 import { matchStatus, type MatchStatus } from "@/lib/rooms/matchStatus";
 import { formatMoney } from "@/lib/format";
 import { LocalTime } from "@/components/LocalTime";
+import { settleGame } from "@/lib/scoring/settle";
+import { isDraftComplete } from "@/lib/games/stage";
 
 const SECTIONS: { status: MatchStatus; title: string; empty: string }[] = [
   { status: "present", title: "Current Games", empty: "No games are in progress." },
@@ -17,10 +19,11 @@ async function GameList() {
   if (!userId) return null;
 
   const { leagues, games } = await getCollections();
-  const mine = await games
-    .find({ "participants.userId": userId })
-    .sort({ draftAt: 1 })
-    .toArray();
+  const mine = await Promise.all(
+    (await games.find({ "participants.userId": userId }).sort({ draftAt: 1 }).toArray()).map((g) =>
+      settleGame(g),
+    ),
+  );
 
   if (mine.length === 0) {
     return (
@@ -67,7 +70,14 @@ async function GameList() {
                       </span>
                     </div>
                     <div className="text-sm text-zinc-600">
-                      {game.tournamentName} · Draft <LocalTime iso={game.draftAt.toISOString()} />
+                      {game.tournamentName} ·{" "}
+                      {isDraftComplete(game) ? (
+                        <span className="font-medium text-sky-700">Draft complete</span>
+                      ) : (
+                        <>
+                          Draft <LocalTime iso={game.draftAt.toISOString()} />
+                        </>
+                      )}
                     </div>
                     <div className="text-sm text-zinc-500">
                       Buy-in {game.buyIn.amountCents === 0 ? "free" : formatMoney(game.buyIn.amountCents)} ·{" "}

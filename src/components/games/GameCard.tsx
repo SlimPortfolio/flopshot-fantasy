@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { GameDoc } from "@/models/types";
 import type { MatchStatus } from "@/lib/rooms/matchStatus";
 import { LocalTime } from "@/components/LocalTime";
+import { isDraftComplete } from "@/lib/games/stage";
 
 const STATUS: Record<MatchStatus, { label: string; className: string }> = {
   future: { label: "Not yet started", className: "bg-zinc-100 text-zinc-700" },
@@ -9,11 +10,20 @@ const STATUS: Record<MatchStatus, { label: string; className: string }> = {
   past: { label: "Finished", className: "bg-black text-white" },
 };
 
+// Shown instead of the date-based label once every pick is made, even if that
+// happens before the scheduled draft time. A scored game still reads "Finished".
+const DRAFT_COMPLETE = { label: "Draft complete", className: "bg-sky-100 text-sky-800" };
+
 const MEDALS = ["🥇", "🥈", "🥉"];
 
 /** One horizontal card on the league dashboard. */
 export function GameCard({ game, status }: { game: GameDoc; status: MatchStatus }) {
-  const { label, className } = STATUS[status];
+  const draftComplete = isDraftComplete(game) && game.status !== "final";
+  const { label, className } = draftComplete
+    ? DRAFT_COMPLETE
+    : game.status === "final"
+      ? { label: "Complete", className: "bg-black text-white" }
+      : STATUS[status];
   const topThree = game.results?.slice(0, 3) ?? [];
 
   return (
@@ -50,6 +60,8 @@ export function GameCard({ game, status }: { game: GameDoc; status: MatchStatus 
           ) : (
             <span className="text-zinc-500">Results not available yet</span>
           )
+        ) : draftComplete ? (
+          <span className="text-zinc-600">Rosters are set</span>
         ) : (
           <span className="text-zinc-600">
             {status === "future" ? "Draft " : "Started "}

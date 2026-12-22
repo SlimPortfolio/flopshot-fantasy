@@ -12,5 +12,23 @@ export type EspnCompetitor = {
   id: string;
   athlete: { fullName: string; displayName: string };
   score: string;
-  linescores?: { period: number; value: number; displayValue: string }[];
+  /** Finishing position for a completed event, 1 = winner. */
+  order?: number;
+  /**
+   * One entry per round. `value` is strokes, `displayValue` the score to par ("-5", "E",
+   * "+2", or "-" if the round wasn't played). Its own `linescores` are the holes played.
+   */
+  linescores?: {
+    period: number;
+    value: number;
+    displayValue: string;
+    linescores?: unknown[];
+  }[];
+};
+
+export type EspnScoreboardEvent = {
+  id: string;
+  name: string;
+  status?: { type?: { completed?: boolean } };
+  competitions?: { competitors?: Partial<EspnCompetitor>[] }[];
 };

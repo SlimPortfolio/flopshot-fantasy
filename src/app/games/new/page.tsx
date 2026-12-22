@@ -51,8 +51,8 @@ export default function NewGamePage({
   searchParams: Promise<{ league?: string }>;
 }) {
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-6 p-8">
-      <h1 className="text-2xl font-semibold">New game</h1>
+    <main className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-3 px-2 pt-3 sm:gap-6 sm:p-8">
+      <h1 className="text-xl font-semibold sm:text-2xl">New game</h1>
       <Suspense fallback={<p className="text-zinc-500">Loading...</p>}>
         <NewGame searchParams={searchParams} />
       </Suspense>

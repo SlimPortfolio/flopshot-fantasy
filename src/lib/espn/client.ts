@@ -1,12 +1,23 @@
 // Thin wrapper around ESPN's public (undocumented) golf endpoints.
 // Only this module should call ESPN directly.
 
-const ESPN_BASE = "https://site.api.espn.com/apis/site/v2/sports/golf/pga";
+const ESPN_GOLF = "https://site.api.espn.com/apis/site/v2/sports/golf";
+const ESPN_BASE = `${ESPN_GOLF}/pga`;
 
-export async function espnGet<T>(path: string): Promise<T> {
-  const res = await fetch(`${ESPN_BASE}${path}`, { next: { revalidate: 60 } });
+async function fetchJson<T>(url: string, revalidate: number): Promise<T> {
+  const res = await fetch(url, { next: { revalidate } });
   if (!res.ok) {
-    throw new Error(`ESPN request failed: ${res.status} ${path}`);
+    throw new Error(`ESPN request failed: ${res.status} ${url}`);
   }
   return (await res.json()) as T;
+}
+
+/** A PGA Tour endpoint, e.g. "/scoreboard". */
+export function espnGet<T>(path: string): Promise<T> {
+  return fetchJson<T>(`${ESPN_BASE}${path}`, 60);
+}
+
+/** An endpoint shared across golf tours, e.g. "/leaderboard?...". */
+export function espnGetFrom<T>(path: string, revalidateSeconds = 60): Promise<T> {
+  return fetchJson<T>(`${ESPN_GOLF}${path}`, revalidateSeconds);
 }

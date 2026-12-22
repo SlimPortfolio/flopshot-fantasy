@@ -7,12 +7,15 @@ import { getCollections } from "@/lib/db/collections";
 import { matchStatus, type MatchStatus } from "@/lib/rooms/matchStatus";
 import { GameCard } from "@/components/games/GameCard";
 import { MembersPanel } from "@/components/leagues/MembersPanel";
+import { settleGame } from "@/lib/scoring/settle";
+import { Tabs } from "@/components/Tabs";
+import { LeaderboardTable, type LeaderboardRow } from "@/components/leagues/LeaderboardTable";
 
-// Order the user asked for: current games first, then past, then future.
+// Order the user asked for: current games first, then future, then past.
 const SECTIONS: { status: MatchStatus; title: string; empty: string }[] = [
   { status: "present", title: "Current games", empty: "No games in progress." },
-  { status: "past", title: "Past games", empty: "No finished games yet." },
   { status: "future", title: "Future games", empty: "No upcoming games." },
+  { status: "past", title: "Past games", empty: "No finished games yet." },
 ];
 
 /** Clerk profile photos for the given users. Falls back to no photos if Clerk is unreachable. */
@@ -41,7 +44,10 @@ async function LeagueDashboard({ params }: { params: Promise<{ leagueId: string 
   if (!league || !league.members.some((m) => m.userId === userId)) notFound();
 
   const isHost = league.members.some((m) => m.userId === userId && m.role === "host");
-  const leagueGames = await games.find({ leagueId: _id }).toArray();
+  // Games whose event is over may just need their final standings saved.
+  const leagueGames = await Promise.all(
+    (await games.find({ leagueId: _id }).toArray()).map((g) => settleGame(g)),
+  );
 
   const now = new Date();
   const grouped: Record<MatchStatus, typeof leagueGames> = { present: [], past: [], future: [] };
@@ -61,8 +67,56 @@ async function LeagueDashboard({ params }: { params: Promise<{ leagueId: string 
     imageUrl: avatars.get(m.userId) ?? null,
   }));
 
+  // Podium counts and prize money, from every game in the league that has results.
+  const stats = new Map<string, LeaderboardRow>(
+    members.map((m) => [
+      m.userId,
+      {
+        userId: m.userId,
+        displayName: m.displayName,
+        imageUrl: m.imageUrl,
+        firsts: 0,
+        seconds: 0,
+        thirds: 0,
+        prizeCents: 0,
+      },
+    ]),
+  );
+  for (const game of leagueGames) {
+    for (const result of game.results ?? []) {
+      const row = stats.get(result.userId); // Skips people who have since left the league.
+      if (!row) continue;
+      if (result.place === 1) row.firsts++;
+      else if (result.place === 2) row.seconds++;
+      else if (result.place === 3) row.thirds++;
+      row.prizeCents += result.prizeCents;
+    }
+  }
+  const leaderboardRows = [...stats.values()];
+
+  const gamesPanel = (
+    <div className="flex flex-col gap-4">
+      {SECTIONS.map((section) => (
+        <section key={section.status} className="flex flex-col gap-1.5">
+          <h2 className="text-base font-semibold">{section.title}</h2>
+          {grouped[section.status].length === 0 ? (
+            <p className="text-sm text-zinc-500">{section.empty}</p>
+          ) : (
+            <ul className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1">
+              {grouped[section.status].map((game) => (
+                <li key={game._id.toHexString()} className="flex">
+                  <GameCard game={game} status={section.status} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ))}
+    </div>
+  );
+
   return (
-    <main className="mx-auto flex max-w-5xl flex-col gap-4 px-6 py-4">
+    <main className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-3 px-2 py-3 sm:gap-4 sm:px-6 sm:py-4">
       <div>
         <Link href="/leagues" className="text-sm text-zinc-500 hover:underline">
           ← All leagues
@@ -89,24 +143,17 @@ async function LeagueDashboard({ params }: { params: Promise<{ leagueId: string 
         </div>
       )}
 
-      <div className="flex flex-col gap-4">
-        {SECTIONS.map((section) => (
-          <section key={section.status} className="flex flex-col gap-1.5">
-            <h2 className="text-base font-semibold">{section.title}</h2>
-            {grouped[section.status].length === 0 ? (
-              <p className="text-sm text-zinc-500">{section.empty}</p>
-            ) : (
-              <ul className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1">
-                {grouped[section.status].map((game) => (
-                  <li key={game._id.toHexString()} className="flex">
-                    <GameCard game={game} status={section.status} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        ))}
-      </div>
+      <Tabs
+        label="League sections"
+        tabs={[
+          { id: "games", label: "Games", content: gamesPanel },
+          {
+            id: "leaderboard",
+            label: "Leaderboard",
+            content: <LeaderboardTable rows={leaderboardRows} />,
+          },
+        ]}
+      />
     </main>
   );
 }

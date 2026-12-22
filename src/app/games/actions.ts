@@ -2,10 +2,13 @@
 
 import { ObjectId } from "mongodb";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { getCollections } from "@/lib/db/collections";
 import { requireUser } from "@/lib/auth/requireUser";
 import { generateCode, isDuplicateKeyError } from "@/lib/codes";
 import { allowPastEvents, getSelectableSchedule } from "@/lib/espn/schedule";
+import { isGameHost, MIN_DRAFT_PLAYERS } from "@/lib/games/stage";
+import { buildDraft } from "@/lib/draft/engine";
 import type { DraftOrder, PrizePayout, ScoringMode } from "@/models/types";
 
 type ActionResult = { error: string } | undefined;
@@ -176,10 +179,15 @@ export async function joinGame(formData: FormData): Promise<ActionResult> {
   const { leagues, games } = await getCollections();
   const game = await games.findOne(
     { code },
-    { projection: { participants: 1, leagueId: 1 } },
+    { projection: { participants: 1, leagueId: 1, status: 1 } },
   );
   if (!game) {
     return { error: "No game found with that code." };
+  }
+
+  // The player list is locked once the draft begins. Existing players can still re-open the page.
+  if (game.status !== "scheduled" && !game.participants.some((p) => p.userId === userId)) {
+    return { error: "This game's draft has already started, so it's closed to new players." };
   }
 
   // A game attached to a league is only open to that league's members.
@@ -201,4 +209,118 @@ export async function joinGame(formData: FormData): Promise<ActionResult> {
     );
   }
   redirect(`/games/${game._id.toHexString()}`);
+}
+
+/** Host-only: move a game from pre-draft into the draft stage. */
+export async function startDraft(formData: FormData): Promise<ActionResult> {
+  const { userId } = await requireUser();
+
+  const gameIdRaw = String(formData.get("gameId") ?? "");
+  if (!ObjectId.isValid(gameIdRaw)) {
+    return { error: "Game not found." };
+  }
+
+  const { leagues, games } = await getCollections();
+  const game = await games.findOne({ _id: new ObjectId(gameIdRaw) });
+  if (!game) {
+    return { error: "Game not found." };
+  }
+
+  const league = game.leagueId
+    ? await leagues.findOne({ _id: game.leagueId }, { projection: { members: 1 } })
+    : null;
+  if (!isGameHost(game, league, userId)) {
+    return { error: "Only the host can start the draft." };
+  }
+  if (game.status !== "scheduled") {
+    return { error: "The draft has already been started." };
+  }
+  if (game.participants.length < MIN_DRAFT_PLAYERS) {
+    return { error: `At least ${MIN_DRAFT_PLAYERS} players must join before the draft can start.` };
+  }
+
+  // Snapshot the tournament field and pick order as the draft begins.
+  const built = await buildDraft(game);
+  if ("error" in built) {
+    return { error: built.error };
+  }
+
+  // The status filter makes a double-click or a second host a no-op. Players are
+  // matched too, so someone joining mid-click can't be left out of the order.
+  const result = await games.updateOne(
+    { _id: game._id, status: "scheduled", participants: { $size: game.participants.length } },
+    { $set: { status: "drafting", draftStartedAt: new Date(), draft: built.draft } },
+  );
+  if (result.modifiedCount === 0) {
+    return { error: "The game changed while starting. Refresh and try again." };
+  }
+
+  revalidatePath(`/games/${game._id.toHexString()}`);
+  if (game.leagueId) revalidatePath(`/leagues/${game.leagueId.toHexString()}`);
+}
+
+const BOT_NAMES = [
+  "Birdie Bot",
+  "Eagle Bot",
+  "Bogey Bot",
+  "Albatross Bot",
+  "Mulligan Bot",
+  "Divot Bot",
+  "Caddie Bot",
+  "Fairway Bot",
+  "Gimme Bot",
+  "Sandy Bot",
+];
+
+/**
+ * Development only: fill a pre-draft game with practice players that pick for
+ * themselves. Gated on the same switch as past events, so it can't run in production.
+ */
+export async function addBots(formData: FormData): Promise<ActionResult> {
+  const { userId } = await requireUser();
+  if (!allowPastEvents()) {
+    return { error: "Practice bots are only available in development." };
+  }
+
+  const gameIdRaw = String(formData.get("gameId") ?? "");
+  const count = Number(formData.get("count"));
+  if (!ObjectId.isValid(gameIdRaw)) {
+    return { error: "Game not found." };
+  }
+  if (!Number.isInteger(count) || count < 1 || count > 10) {
+    return { error: "Add between 1 and 10 bots." };
+  }
+
+  const { leagues, games } = await getCollections();
+  const game = await games.findOne({ _id: new ObjectId(gameIdRaw) });
+  if (!game) {
+    return { error: "Game not found." };
+  }
+  const league = game.leagueId
+    ? await leagues.findOne({ _id: game.leagueId }, { projection: { members: 1 } })
+    : null;
+  if (!isGameHost(game, league, userId)) {
+    return { error: "Only the host can add bots." };
+  }
+  if (game.status !== "scheduled") {
+    return { error: "Bots can only be added before the draft starts." };
+  }
+
+  const existingBots = game.participants.filter((p) => p.isBot).length;
+  const bots = Array.from({ length: count }, (_, i) => {
+    const n = existingBots + i;
+    const round = Math.floor(n / BOT_NAMES.length);
+    return {
+      userId: `bot:${new ObjectId().toHexString()}`,
+      displayName: BOT_NAMES[n % BOT_NAMES.length] + (round > 0 ? ` ${round + 1}` : ""),
+      joinedAt: new Date(),
+      isBot: true,
+    };
+  });
+
+  await games.updateOne(
+    { _id: game._id, status: "scheduled" },
+    { $push: { participants: { $each: bots } } },
+  );
+  revalidatePath(`/games/${game._id.toHexString()}`);
 }

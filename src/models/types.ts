@@ -36,6 +36,38 @@ export type GameParticipant = {
   userId: string;
   displayName: string;
   joinedAt: Date;
+  /** Practice players that pick for themselves. Only creatable in development. */
+  isBot?: boolean;
+};
+
+/** One golfer in a draft's pool (the tournament field, snapshotted when the draft starts). */
+export type DraftGolfer = {
+  /** ESPN athlete id. */
+  id: string;
+  name: string;
+  /** 1 = strongest. Used for ordering the pool and for bot / auto picks. */
+  rank: number;
+};
+
+export type DraftPick = {
+  /** 1-based overall pick number. */
+  pickNumber: number;
+  userId: string;
+  golferId: string;
+  pickedAt: Date;
+  /** True when the pick clock ran out and the server chose for the player. */
+  auto: boolean;
+};
+
+export type DraftState = {
+  pool: DraftGolfer[];
+  /** Round-one pick order as user ids. Snake drafts reverse it on odd rounds. */
+  order: string[];
+  /** Golfers each player drafts. */
+  rounds: number;
+  picks: DraftPick[];
+  /** When the player on the clock is auto-picked. null when there is no timer. */
+  pickDeadline: Date | null;
 };
 
 /** Money is tracked in integer cents to avoid floating-point rounding. */
@@ -57,6 +89,8 @@ export type GameResult = {
   displayName: string;
   /** Total strokes relative to par across the scored rounds. */
   score: number;
+  /** Prize money won, in cents. Ties split the prizes for the places they span. */
+  prizeCents: number;
 };
 
 /**
@@ -85,7 +119,12 @@ export type GameDoc = {
   missedDayScoring: MissedDayScoring;
   buyIn: BuyIn;
   payouts: PrizePayout[];
+  /** scheduled = pre-draft, drafting = draft, live = tournament, final = scored. */
   status: "scheduled" | "drafting" | "live" | "final";
+  /** When the host began the draft. Absent until then. */
+  draftStartedAt?: Date;
+  /** The draft's pool, order and picks. Absent until the host starts the draft. */
+  draft?: DraftState;
   /** Final standings, best first. Absent until the game has been scored. */
   results?: GameResult[];
 };

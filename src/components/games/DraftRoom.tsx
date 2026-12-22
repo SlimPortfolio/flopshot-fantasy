@@ -1,4 +1,5 @@
 "use client";
+import { BackLink } from "@/components/BackLink";
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -120,9 +121,7 @@ export function DraftRoom({ setup, initial }: { setup: DraftSetup; initial: Draf
   return (
     <main className="mx-auto flex w-full max-w-3xl min-w-0 flex-1 flex-col gap-3 px-2 py-3 sm:px-6">
       <div>
-        <Link href={`/games/${setup.gameId}`} className="text-sm text-zinc-500 hover:underline">
-          ← {setup.gameName}
-        </Link>
+        <BackLink fallbackHref={`/games/${setup.gameId}`} />
         <h1 className="text-xl font-semibold">Draft room</h1>
       </div>
 

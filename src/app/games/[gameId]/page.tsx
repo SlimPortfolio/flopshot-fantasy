@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BackLink } from "@/components/BackLink";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { auth } from "@clerk/nextjs/server";
@@ -195,9 +196,7 @@ async function GameDetail({ params }: { params: Promise<{ gameId: string }> }) {
   return (
     <main className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-3 px-2 py-3 sm:gap-6 sm:p-8">
       <div>
-        <Link href="/games" className="text-sm text-zinc-500 hover:underline">
-          ← All games
-        </Link>
+        <BackLink fallbackHref="/games" />
         <h1 className="mt-1 break-words text-xl font-semibold sm:mt-2 sm:text-2xl">{game.name}</h1>
         <p className="flex flex-col text-zinc-600 sm:block">
           {league ? (

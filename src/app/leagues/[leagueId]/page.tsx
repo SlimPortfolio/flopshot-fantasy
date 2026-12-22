@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BackLink } from "@/components/BackLink";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { auth, clerkClient } from "@clerk/nextjs/server";
@@ -118,9 +119,7 @@ async function LeagueDashboard({ params }: { params: Promise<{ leagueId: string 
   return (
     <main className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-3 px-2 py-3 sm:gap-4 sm:px-6 sm:py-4">
       <div>
-        <Link href="/leagues" className="text-sm text-zinc-500 hover:underline">
-          ← All leagues
-        </Link>
+        <BackLink fallbackHref="/leagues" />
         <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold">{league.name}</h1>

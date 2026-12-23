@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
 import { getCollections } from "@/lib/db/collections";
 import { matchStatus, type MatchStatus } from "@/lib/rooms/matchStatus";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, ordinal } from "@/lib/format";
 import { LocalTime } from "@/components/LocalTime";
 import { settleGame } from "@/lib/scoring/settle";
 import { isDraftComplete } from "@/lib/games/stage";
@@ -71,7 +71,9 @@ async function GameList() {
                     </div>
                     <div className="text-sm text-zinc-600">
                       {game.tournamentName} ·{" "}
-                      {isDraftComplete(game) ? (
+                      {game.status === "final" ? (
+                        <span className="font-medium text-zinc-900">Complete</span>
+                      ) : isDraftComplete(game) ? (
                         <span className="font-medium text-sky-700">Draft complete</span>
                       ) : (
                         <>
@@ -83,6 +85,21 @@ async function GameList() {
                       Buy-in {game.buyIn.amountCents === 0 ? "free" : formatMoney(game.buyIn.amountCents)} ·{" "}
                       {game.participants.length} {game.participants.length === 1 ? "player" : "players"}
                     </div>
+                    {(() => {
+                      const mine = game.results?.find((r) => r.userId === userId);
+                      if (game.status !== "final" || !mine) return null;
+                      const net = mine.prizeCents - game.buyIn.amountCents;
+                      return (
+                        <div className="mt-1 text-sm">
+                          {ordinal(mine.place)} place ·{" "}
+                          <span
+                            className={`font-medium ${net > 0 ? "text-emerald-700" : net < 0 ? "text-red-700" : "text-zinc-600"}`}
+                          >
+                            {net === 0 ? "$0.00" : `${net > 0 ? "+" : "-"}${formatMoney(Math.abs(net))}`}
+                          </span>
+                        </div>
+                      );
+                    })()}
                   </Link>
                 </li>
               ))}

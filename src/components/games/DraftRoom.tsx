@@ -2,6 +2,7 @@
 import { BackLink } from "@/components/BackLink";
 
 import Link from "next/link";
+import { compareByLastName } from "@/lib/draft/nameSort";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { makePick, pollDraft } from "@/app/games/draftActions";
 import { pickSequence } from "@/lib/draft/order";
@@ -25,6 +26,7 @@ export function DraftRoom({ setup, initial }: { setup: DraftSetup; initial: Draf
   const [snapshot, setSnapshot] = useState(initial);
   const [tab, setTab] = useState<Tab>("players");
   const [search, setSearch] = useState("");
+  const [sortMode, setSortMode] = useState<"ranked" | "az">("ranked");
   const [pendingSelection, setSelected] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -107,8 +109,10 @@ export function DraftRoom({ setup, initial }: { setup: DraftSetup; initial: Draf
 
   const available = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return setup.pool.filter((g) => !taken.has(g.id) && (!q || g.name.toLowerCase().includes(q)));
-  }, [setup.pool, taken, search]);
+    const open = setup.pool.filter((g) => !taken.has(g.id) && (!q || g.name.toLowerCase().includes(q)));
+    // The saved pool is already in ranked order.
+    return sortMode === "az" ? open.sort(compareByLastName) : open;
+  }, [setup.pool, taken, search, sortMode]);
 
   const myPicks = snapshot.picks.filter((p) => p.userId === setup.me);
   const remainingMs = snapshot.deadline ? Date.parse(snapshot.deadline) - now : null;
@@ -196,12 +200,23 @@ export function DraftRoom({ setup, initial }: { setup: DraftSetup; initial: Draf
             aria-label="Search available golfers"
             className="w-full rounded-md border px-3 py-2 text-sm"
           />
-          {setup.usesFinishedResults && (
-            <p className="text-xs text-zinc-500">
-              Practice data: this event already finished, so golfers are ordered by their final ESPN
-              finish.
-            </p>
-          )}
+          <div className="flex items-center gap-2 text-xs text-zinc-500">
+            <span>Sort:</span>
+            {(["ranked", "az"] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setSortMode(mode)}
+                aria-pressed={sortMode === mode}
+                className={`rounded-full border px-2.5 py-0.5 font-medium ${
+                  sortMode === mode ? "bg-black text-white" : "hover:bg-zinc-50"
+                }`}
+              >
+                {mode === "ranked" ? "Ranked" : "A-Z"}
+              </button>
+            ))}
+            {sortMode === "ranked" && <span>by recent finishes</span>}
+          </div>
           <ul className="divide-y rounded-lg border bg-white">
             {available.length === 0 && (
               <li className="px-3 py-6 text-center text-sm text-zinc-500">No golfers match.</li>
@@ -218,9 +233,13 @@ export function DraftRoom({ setup, initial }: { setup: DraftSetup; initial: Draf
                       isSelected ? "bg-black text-white" : "enabled:hover:bg-zinc-50"
                     }`}
                   >
-                    <span className={`w-8 shrink-0 tabular-nums ${isSelected ? "text-zinc-300" : "text-zinc-400"}`}>
-                      {g.rank}
-                    </span>
+                    {sortMode === "ranked" && (
+                      <span
+                        className={`w-8 shrink-0 tabular-nums ${isSelected ? "text-zinc-300" : "text-zinc-400"}`}
+                      >
+                        {g.rank}
+                      </span>
+                    )}
                     <span className="truncate">{g.name}</span>
                   </button>
                 </li>

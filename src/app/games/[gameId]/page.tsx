@@ -93,20 +93,22 @@ async function GameDetail({ params }: { params: Promise<{ gameId: string }> }) {
 
   const detailsPanel = (
     <div className="flex flex-col gap-3 sm:gap-6">
-        <section className="flex flex-col gap-2 rounded-lg border p-3 sm:p-5">
-          <h2 className="text-lg font-semibold">Draft complete</h2>
-          <p className="text-zinc-600">
-            {game.status === "final"
-              ? "Rosters were set and the tournament is finished."
-              : "Rosters are set and the tournament stage has begun."}
-          </p>
-          <Link
-            href={`/games/${game._id.toHexString()}/draft`}
-            className="rounded-md border px-4 py-3 text-center font-medium hover:bg-zinc-50 sm:w-fit sm:py-2"
-          >
-            View draft results
-          </Link>
-        </section>
+      {draftDone && game.draft && (
+          <section className="flex flex-col gap-2 rounded-lg border p-3 sm:p-5">
+            <h2 className="text-lg font-semibold">Draft complete</h2>
+            <p className="text-zinc-600">
+              {game.status === "final"
+                ? "Rosters were set and the tournament is finished."
+                : "Rosters are set and the tournament stage has begun."}
+            </p>
+            <Link
+              href={`/games/${game._id.toHexString()}/draft`}
+              className="rounded-md border px-4 py-3 text-center font-medium hover:bg-zinc-50 sm:w-fit sm:py-2"
+            >
+              View draft results
+            </Link>
+          </section>
+      )}
       <section className="flex flex-col gap-3 rounded-lg border p-3 sm:gap-4 sm:p-5">
         <h2 className="text-lg font-semibold">Tournament</h2>
         <dl className="grid gap-3 sm:grid-cols-2 sm:gap-4">

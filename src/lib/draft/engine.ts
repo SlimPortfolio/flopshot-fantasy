@@ -2,6 +2,8 @@ import "server-only";
 import type { ObjectId } from "mongodb";
 import { getCollections } from "@/lib/db/collections";
 import { getEventField } from "@/lib/espn/field";
+import { getRecentForm } from "@/lib/espn/form";
+import { compareByLastName } from "./nameSort";
 import { pickSequence } from "./order";
 import type { DraftSnapshot } from "./types";
 import type { DraftGolfer, DraftPick, DraftState, GameDoc } from "@/models/types";
@@ -34,6 +36,23 @@ export async function buildDraft(
     });
   } catch {
     return { error: "Couldn't load the tournament field from ESPN. Please try again." };
+  }
+  // Rank the field by recent results from before the event. If that lookup fails
+  // the draft still works: the board just stays alphabetical.
+  try {
+    const form = await getRecentForm(game.startDate);
+    pool = pool
+      .sort((a, b) => {
+        const fa = form.get(a.id);
+        const fb = form.get(b.id);
+        if (fa === undefined || fb === undefined) {
+          return fa === fb ? compareByLastName(a, b) : fa === undefined ? 1 : -1;
+        }
+        return fa - fb || compareByLastName(a, b);
+      })
+      .map((g, i) => ({ ...g, rank: i + 1 }));
+  } catch {
+    // Keep the alphabetical pool.
   }
   const players = game.participants.length;
   if (pool.length < players) {

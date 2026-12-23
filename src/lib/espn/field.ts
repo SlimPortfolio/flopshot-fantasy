@@ -1,4 +1,5 @@
 import { espnGet } from "./client";
+import { compareByLastName } from "@/lib/draft/nameSort";
 import type { EspnScoreboardEvent } from "./types";
 
 export type FieldGolfer = { id: string; name: string; rank: number };
@@ -9,9 +10,9 @@ function ymd(date: Date) {
 }
 
 /**
- * Every golfer in an event's field. For a completed event the rank is the final
- * finishing position, which stands in for "how strong is this golfer" until we
- * have a real pre-tournament ranking source.
+ * Every golfer in an event's field, alphabetical by last name. We don't have a
+ * pre-tournament ranking source yet, so `rank` is just the position in that list
+ * and says nothing about how strong a golfer is.
  */
 export async function getEventField(event: {
   id: string;
@@ -31,7 +32,9 @@ export async function getEventField(event: {
     // Team events list teams without an athlete; skip anything we can't name.
     if (!c.id || !name || seen.has(c.id)) return;
     seen.add(c.id);
-    golfers.push({ id: c.id, name, rank: c.order ?? index + 1 });
+    golfers.push({ id: c.id, name, rank: index + 1 });
   });
-  return golfers.sort((a, b) => a.rank - b.rank).map((g, i) => ({ ...g, rank: i + 1 }));
+  return golfers
+    .sort(compareByLastName)
+    .map((g, i) => ({ ...g, rank: i + 1 }));
 }

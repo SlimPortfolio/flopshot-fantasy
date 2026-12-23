@@ -28,6 +28,8 @@ export type EspnCompetitor = {
 
 export type EspnScoreboardEvent = {
   id: string;
+  /** Start time, ISO 8601. */
+  date?: string;
   name: string;
   status?: { type?: { completed?: boolean } };
   competitions?: { competitors?: Partial<EspnCompetitor>[] }[];

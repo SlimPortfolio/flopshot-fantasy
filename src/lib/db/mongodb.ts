@@ -14,7 +14,14 @@ function getClientPromise(): Promise<MongoClient> {
     throw new Error("MONGODB_URI is not set");
   }
   if (!globalForMongo.mongoClientPromise) {
-    globalForMongo.mongoClientPromise = new MongoClient(uri).connect();
+    const client = new MongoClient(uri);
+    globalForMongo.mongoClientPromise = client.connect().catch(async (error) => {
+      // Don't cache the failure: a warm instance would keep rejecting forever,
+      // even after the cause (e.g. the Atlas IP allowlist) is fixed.
+      globalForMongo.mongoClientPromise = undefined;
+      await client.close().catch(() => {});
+      throw error;
+    });
   }
   return globalForMongo.mongoClientPromise;
 }

@@ -12,11 +12,49 @@
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/*
+ * Dark mode. The app's components use Tailwind's light palette directly, so the
+ * dark theme remaps that palette in one place instead of repeating `dark:`
+ * variants everywhere: surfaces (white, zinc-50..200) become dark, text (zinc-500..900)
+ * becomes light, and black/white swap so primary buttons and selected states invert.
+ * The `dark` class on <html> is set before first paint by the script in layout.tsx.
+ */
+.dark {
+  color-scheme: dark;
+  --background: #0a0a0a;
+  --foreground: #ededed;
+
+  --color-white: #171717;
+  --color-black: #ededed;
+  --color-zinc-50: #1c1c1f;
+  --color-zinc-100: #27272a;
+  --color-zinc-200: #3a3a40;
+  --color-zinc-300: #52525b;
+  --color-zinc-400: #71717a;
+  --color-zinc-500: #a1a1aa;
+  --color-zinc-600: #b4b4bc;
+  --color-zinc-700: #d4d4d8;
+  --color-zinc-800: #e4e4e7;
+  --color-zinc-900: #f4f4f5;
+
+  --color-emerald-50: #052e22;
+  --color-emerald-100: #0b3d2e;
+  --color-emerald-300: #047857;
+  --color-emerald-400: #10b981;
+  --color-emerald-700: #6ee7b7;
+  --color-emerald-800: #a7f3d0;
+  --color-sky-100: #0c3a52;
+  --color-sky-700: #7dd3fc;
+  --color-sky-800: #bae6fd;
+  --color-red-600: #f87171;
+  --color-red-700: #fca5a5;
+}
+
+/* Parts that stay dark in both themes (the header) opt out of the remap. */
+.dark .keep-light {
+  --color-white: #fff;
+  --color-black: #000;
+  --color-zinc-300: #d4d4d8;
 }
 
 body {

@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { getCollections } from "@/lib/db/collections";
 import { requireUser } from "@/lib/auth/requireUser";
 import { generateCode, isDuplicateKeyError } from "@/lib/codes";
-import { allowPastEvents, getSelectableSchedule } from "@/lib/espn/schedule";
+import { allowBots, allowPastEvents, getSelectableSchedule } from "@/lib/espn/schedule";
 import { isGameHost, MIN_DRAFT_PLAYERS } from "@/lib/games/stage";
 import { buildDraft } from "@/lib/draft/engine";
 import type { DraftOrder, PrizePayout, ScoringMode } from "@/models/types";
@@ -278,8 +278,8 @@ const BOT_NAMES = [
  */
 export async function addBots(formData: FormData): Promise<ActionResult> {
   const { userId } = await requireUser();
-  if (!allowPastEvents()) {
-    return { error: "Practice bots are only available in development." };
+  if (!allowBots()) {
+    return { error: "Practice bots are only available in development or with test tools on." };
   }
 
   const gameIdRaw = String(formData.get("gameId") ?? "");

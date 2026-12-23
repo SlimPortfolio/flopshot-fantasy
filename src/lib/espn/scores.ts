@@ -1,4 +1,5 @@
 import { espnGet } from "./client";
+import { getSimScores, isSimEvent } from "@/lib/sim/tournament";
 import type { EspnScoreboardEvent } from "./types";
 
 /** One golfer's score for one round. */
@@ -35,6 +36,7 @@ export async function getEventScores(event: {
   startDate: Date;
   endDate: Date;
 }): Promise<EventScores> {
+  if (isSimEvent(event.id)) return getSimScores(event);
   const data = await espnGet<{ events?: EspnScoreboardEvent[] }>(
     `/scoreboard?dates=${ymd(event.startDate)}-${ymd(event.endDate)}`,
   );

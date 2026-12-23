@@ -1,4 +1,5 @@
 import { espnGetFrom } from "./client";
+import { isSimEvent } from "@/lib/sim/tournament";
 
 export type EventVenue = {
   course: string;
@@ -18,6 +19,7 @@ type LeaderboardResponse = {
 
 /** The host course for an event and where it is, or null when ESPN doesn't list one. */
 export async function getEventVenue(eventId: string): Promise<EventVenue | null> {
+  if (isSimEvent(eventId)) return { course: "Test National Golf Club", location: "Nowhere, ST" };
   const data = await espnGetFrom<LeaderboardResponse>(
     `/leaderboard?league=pga&event=${encodeURIComponent(eventId)}`,
     // Courses almost never change, so cache longer than live scores.

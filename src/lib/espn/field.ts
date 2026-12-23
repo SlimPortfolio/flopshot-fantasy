@@ -1,4 +1,5 @@
 import { espnGet } from "./client";
+import { getSimField, isSimEvent } from "@/lib/sim/tournament";
 import { compareByLastName } from "@/lib/draft/nameSort";
 import type { EspnScoreboardEvent } from "./types";
 
@@ -19,6 +20,7 @@ export async function getEventField(event: {
   startDate: Date;
   endDate: Date;
 }): Promise<FieldGolfer[]> {
+  if (isSimEvent(event.id)) return getSimField();
   const data = await espnGet<{ events?: EspnScoreboardEvent[] }>(
     `/scoreboard?dates=${ymd(event.startDate)}-${ymd(event.endDate)}`,
   );

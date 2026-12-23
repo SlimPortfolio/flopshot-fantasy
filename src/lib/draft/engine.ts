@@ -3,6 +3,7 @@ import type { ObjectId } from "mongodb";
 import { getCollections } from "@/lib/db/collections";
 import { getEventField } from "@/lib/espn/field";
 import { getRecentForm } from "@/lib/espn/form";
+import { isSimEvent } from "@/lib/sim/tournament";
 import { compareByLastName } from "./nameSort";
 import { pickSequence } from "./order";
 import type { DraftSnapshot } from "./types";
@@ -40,6 +41,8 @@ export async function buildDraft(
   // Rank the field by recent results from before the event. If that lookup fails
   // the draft still works: the board just stays alphabetical.
   try {
+    // The fake tournament's field is already in strength order.
+    if (isSimEvent(game.tournamentId)) throw new Error("sim");
     const form = await getRecentForm(game.startDate);
     pool = pool
       .sort((a, b) => {

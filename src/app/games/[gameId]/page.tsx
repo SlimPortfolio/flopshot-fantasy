@@ -11,7 +11,9 @@ import { LocalTime } from "@/components/LocalTime";
 import { JoinGameForm } from "@/components/games/JoinGameForm";
 import { StartDraftButton } from "@/components/games/StartDraftButton";
 import { AddBotsForm } from "@/components/games/AddBotsForm";
-import { allowPastEvents } from "@/lib/espn/schedule";
+import { allowBots, testToolsEnabled } from "@/lib/espn/schedule";
+import { isSimEvent } from "@/lib/sim/tournament";
+import { SimControls } from "@/components/games/SimControls";
 import { isDraftComplete, isGameHost, STAGE_LABELS, MIN_DRAFT_PLAYERS } from "@/lib/games/stage";
 import { Tabs } from "@/components/Tabs";
 import { TeamDetails, type TeamView } from "@/components/games/TeamDetails";
@@ -248,10 +250,14 @@ async function GameDetail({ params }: { params: Promise<{ gameId: string }> }) {
         />
       )}
 
+      {testToolsEnabled() && isHost && isSimEvent(game.tournamentId) && (
+        <SimControls gameId={game._id.toHexString()} />
+      )}
+
       {game.status === "scheduled" && isHost && (
         <section className="flex flex-col gap-3 rounded-lg border p-3 sm:p-5">
           <h2 className="text-lg font-semibold">Ready to draft?</h2>
-          {allowPastEvents() && <AddBotsForm gameId={game._id.toHexString()} />}
+          {allowBots() && <AddBotsForm gameId={game._id.toHexString()} />}
           {participants.length < MIN_DRAFT_PLAYERS ? (
             <p className="text-zinc-600">
               At least {MIN_DRAFT_PLAYERS} players need to join before you can start the draft.
